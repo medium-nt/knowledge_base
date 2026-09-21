@@ -41,6 +41,25 @@ return [
     ],
 
     /*
+    | Чанкование ingestion-пайплайна. Чанк = единица эмбеддинга, поэтому дефолт
+    | под GigaChat Embeddings (цель 1200 симв + перекрытие 160). При переходе
+    | на эмбеддер с большим окном (OpenAI text-embedding-3 — 8k токенов) лимит
+    | поднимается, а база переиндексируется.
+    */
+    'chunk' => [
+        'max_chars' => (int) env('RAG_CHUNK_MAX_CHARS', 1200),
+        'overlap_chars' => (int) env('RAG_CHUNK_OVERLAP_CHARS', 160),
+    ],
+
+    /*
+    | Ingestion: чанков на один прогон EmbedChunksJob (GigaChat эмбеддит по
+    | одному тексту за запрос, поэтому батч = серия HTTP-вызовов).
+    */
+    'ingestion' => [
+        'embed_batch_size' => (int) env('RAG_EMBED_BATCH_SIZE', 15),
+    ],
+
+    /*
     | Лимиты диалога (порт limits.php из 05kbm/osago-chat-ai).
     */
     'limits' => [

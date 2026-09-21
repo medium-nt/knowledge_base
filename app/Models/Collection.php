@@ -30,6 +30,20 @@ class Collection extends Model
     }
 
     /**
+     * Поиск базы по slug или id (аргумент CLI/роута: «reglamenty» или «42»).
+     * Цифровой идентификатор сначала пробуется как id, затем как slug.
+     */
+    public static function findByIdentifier(string $identifier): ?self
+    {
+        if (ctype_digit($identifier)) {
+            return self::query()->where('id', (int) $identifier)->first()
+                ?? self::query()->where('slug', $identifier)->first();
+        }
+
+        return self::query()->where('slug', $identifier)->first();
+    }
+
+    /**
      * Проверенные ответы базы.
      */
     public function corrections(): HasMany

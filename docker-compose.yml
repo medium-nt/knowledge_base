@@ -36,7 +36,8 @@ services:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
-    command: php artisan queue:work --tries=3 --sleep=1 --max-time=3600
+    # --timeout=300: джобам ingestion (парсинг PDF, батчи эмбеддингов) нужен запас.
+    command: php artisan queue:work --tries=3 --sleep=1 --max-time=3600 --timeout=300
     env_file: .env
     depends_on:
       db:
