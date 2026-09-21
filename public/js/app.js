@@ -1,0 +1,330 @@
+/* «Тетрадь»: чат поверх JSON API базы знаний. Без сборки, vanilla JS. */
+'use strict';
+
+const STATUS_LABEL = { queued: 'в очереди', parsing: 'разбор', embedding: 'индексация', ready: 'готов', failed: 'ошибка' };
+const STATUS_CLASS = { queued: 'is-queued', parsing: 'is-progress', embedding: 'is-progress', ready: 'is-ready', failed: 'is-failed' };
+const IN_PROGRESS = ['queued', 'parsing', 'embedding'];
+
+const state = { collections: [], cur: null, readyDocs: [], busy: false, docsTimer: null };
+let sessionId = ensureSession();
+
+const $ = s => document.querySelector(s);
+const scroll = $('#scroll'), messages = $('#messages'), input = $('#question');
+const sendBtn = $('#sendBtn'), counter = $('#counter');
+
+/* ===== Утилиты ===== */
+
+function ensureSession() {
+  let id = sessionStorage.getItem('tetrad.session');
+  if (!id) { id = crypto.randomUUID(); sessionStorage.setItem('tetrad.session', id); }
+  return id;
+}
+
+function plural(n, one, few, many) {
+  const m10 = n % 10, m100 = n % 100;
+  const word = m10 === 1 && m100 !== 11 ? one : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many);
+  return `${n} ${word}`;
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(`/api${path}`, {
+    headers: { Accept: 'application/json', ...(options.body && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}) },
+    ...options,
+  });
+  let payload = null;
+  try { payload = await response.json(); } catch { /* пустое тело */ }
+  if (!response.ok) {
+    throw new Error(payload?.message || payload?.errors?.file?.[0] || `Ошибка запроса (${response.status})`);
+  }
+  return payload?.data ?? payload;
+}
+
+function addMsg(html) {
+  const div = document.createElement('div');
+  div.innerHTML = html;
+  const node = div.firstElementChild;
+  messages.appendChild(node);
+  scroll.scrollTop = scroll.scrollHeight;
+  return node;
+}
+
+/* ===== Сайдбар и шапка ===== */
+
+function renderSidebar() {
+  $('#collList').innerHTML = state.collections.map(c => `
+    <button class="side-btn ${state.cur && c.id === state.cur.id ? 'is-active' : ''}" data-coll="${esc(c.slug)}">
+      <span class="coll-ico">${esc(c.name.charAt(0).toUpperCase())}</span>
+      <span class="coll-name">${esc(c.name)}</span>
+      <span class="side-count">${c.documents_count}</span>
+    </button>`).join('');
+}
+
+function renderHead() {
+  const c = state.cur;
+  if (!c) return;
+  $('#crumbColl').textContent = c.name;
+  $('#pageMark').textContent = c.name.charAt(0).toUpperCase();
+  $('#pageTitle').textContent = c.name;
+  $('#pageMeta').textContent = `${plural(c.documents_count, 'документ', 'документа', 'документов')} · ${c.ready_documents_count} ${c.ready_documents_count === 1 ? 'готов' : 'готовы'} к поиску`;
+  $('#pageDesc').textContent = c.description || 'Задайте вопрос — ассистент найдёт ответ в документах базы и покажет источник каждого вывода.';
+  input.placeholder = `Спросите по базе «${c.name}»…`;
+}
+
+/* ===== Документы ===== */
+
+async function loadDocs() {
+  if (!state.cur) return;
+  clearTimeout(state.docsTimer);
+  let docs;
+  try { docs = await api(`/collections/${state.cur.slug}/documents`); }
+  catch { return; }
+  renderDocs(docs);
+  if (docs.some(d => IN_PROGRESS.includes(d.status))) {
+    state.docsTimer = setTimeout(loadDocs, 4000);
+  }
+}
+
+function renderDocs(docs) {
+  const total = docs.length;
+  const ready = docs.filter(d => d.status === 'ready').length;
+  $('#docPanelCount').textContent = total ? `· ${ready} / ${total}` : '';
+  const list = $('#docList');
+  if (!total) {
+    list.innerHTML = '<div class="doc-empty">Пока нет документов — загрузите первый файл, ассистент начнёт отвечать после индексации.</div>';
+    state.readyDocs = [];
+    maybeRefreshEmpty();
+    return;
+  }
+  list.innerHTML = docs.map(d => `
+    <div class="doc-item">
+      <span class="doc-name" ${d.status === 'failed' && d.error ? `title="${esc(d.error)}"` : ''}>${esc(d.original_name)}</span>
+      <span class="doc-chunks">${d.status === 'ready' ? plural(d.chunks_count, 'фрагмент', 'фрагмента', 'фрагментов') : `v${d.version}`}</span>
+      <span class="doc-status ${STATUS_CLASS[d.status] || ''}">${STATUS_LABEL[d.status] || d.status}</span>
+    </div>`).join('');
+  state.readyDocs = docs.filter(d => d.status === 'ready');
+  maybeRefreshEmpty();
+}
+
+async function uploadFiles(fileList) {
+  if (!fileList.length) return;
+  const msg = $('#docMsg');
+  msg.hidden = false;
+  msg.className = 'doc-msg';
+  msg.textContent = fileList.length === 1 ? 'Загружаем файл…' : `Загружаем ${fileList.length} файла(ов)…`;
+  const errors = [];
+  for (const file of fileList) {
+    const body = new FormData();
+    body.append('file', file);
+    try { await api(`/collections/${state.cur.slug}/documents`, { method: 'POST', body }); }
+    catch (e) { errors.push(`${file.name}: ${e.message}`); }
+  }
+  if (errors.length) {
+    msg.className = 'doc-msg is-error';
+    msg.textContent = errors.join(' · ');
+  } else {
+    msg.className = 'doc-msg is-ok';
+    msg.textContent = fileList.length === 1 ? 'Документ загружен, обработка в очереди.' : 'Документы загружены, обработка в очереди.';
+  }
+  await refreshCollections();
+  await loadDocs();
+}
+
+async function refreshCollections() {
+  try { state.collections = await api('/collections'); }
+  catch { return; }
+  state.cur = state.collections.find(c => state.cur && c.id === state.cur.id) || state.cur;
+  renderSidebar();
+  renderHead();
+}
+
+/* ===== История и пустое состояние ===== */
+
+async function loadHistory() {
+  let history = [];
+  try { history = await api(`/collections/${state.cur.slug}/messages?session_id=${encodeURIComponent(sessionId)}`); }
+  catch { /* без истории продолжаем с чистого экрана */ }
+  if (history.length) { renderHistory(history); } else { renderEmpty(); }
+}
+
+function renderHistory(history) {
+  for (const m of history) {
+    if (!m.answer) continue; // ошибки LLM в истории не показываем
+    addMsg(`
+      <div class="msg">
+        <div class="msg-who"><div class="avatar">Я</div><span>Вы</span></div>
+        <div class="msg-q"></div>
+      </div>`).querySelector('.msg-q').textContent = m.question;
+    renderAnswer(m);
+  }
+}
+
+function maybeRefreshEmpty() {
+  if (!messages.querySelector('.msg') && messages.querySelector('.empty')) renderEmpty();
+}
+
+function renderEmpty() {
+  const suggests = state.readyDocs.slice(0, 3).map(d => {
+    const name = d.original_name.replace(/\.(pdf|docx|md|txt|html|htm)$/i, '');
+    return { q: `Что говорится в документе «${name}» про главные правила?` };
+  });
+  messages.innerHTML = `
+    <div class="empty">
+      <h2>Что уточнить?</h2>
+      <p>${suggests.length ? 'Начните с типового вопроса по документу базы или напишите свой.' : 'Напишите вопрос — ассистент ответит по документам этой базы.'}</p>
+      <div class="suggest">
+        ${suggests.map(s => `
+          <button class="suggest-btn" data-prompt="${esc(s.q)}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
+            <span class="q">${esc(s.q)}</span>
+          </button>`).join('')}
+      </div>
+    </div>`;
+}
+
+/* ===== Чат ===== */
+
+async function ask(text) {
+  if (state.busy || !text.trim() || !state.cur) return;
+  state.busy = true; sendBtn.disabled = true;
+  messages.querySelector('.empty')?.remove();
+
+  addMsg(`
+    <div class="msg">
+      <div class="msg-who"><div class="avatar">Я</div><span>Вы</span></div>
+      <div class="msg-q"></div>
+    </div>`).querySelector('.msg-q').textContent = text.trim();
+
+  input.value = ''; updateCounter(); input.focus();
+
+  const skl = addMsg(`
+    <div class="msg">
+      <div class="msg-who"><div class="avatar">Т</div><span>Ассистент</span></div>
+      <div class="skl">
+        <div class="skl-line"></div><div class="skl-line"></div><div class="skl-line"></div>
+        <div class="skl-note">Ищу в ${state.cur.documents_count} ${plural(state.cur.documents_count, 'документе', 'документах', 'документах')}…</div>
+      </div>
+    </div>`);
+
+  try {
+    const answer = await api(`/collections/${state.cur.slug}/ask`, {
+      method: 'POST',
+      body: JSON.stringify({ question: text.trim(), session_id: sessionId }),
+    });
+    skl.remove();
+    renderAnswer(answer);
+  } catch (e) {
+    skl.remove();
+    renderError(text.trim(), e.message);
+  } finally {
+    state.busy = false;
+    sendBtn.disabled = !input.value.trim();
+  }
+}
+
+function renderAnswer(m) {
+  const sources = (m.sources || []).map(s => `
+    <span class="src-chip" title="${esc(s.label)}">
+      <span class="dot"></span>${esc(s.label)} · <span class="score">${Math.round((s.score || 0) * 100)}%</span>
+    </span>`).join('');
+
+  const el = addMsg(`
+    <div class="msg">
+      <div class="msg-who">
+        <div class="avatar">Т</div><span>Ассистент</span>
+        ${m.is_verified ? '<span class="verified-badge">✓ Проверенный ответ</span>' : ''}
+      </div>
+      <div class="msg-a ${m.is_verified ? 'verified' : 'plain'}${m.low_confidence ? ' is-muted' : ''}"></div>
+      ${sources ? `<div class="sources"><div class="sources-label">Источники</div>${sources}</div>` : ''}
+    </div>`);
+
+  const body = el.querySelector('.msg-a');
+  if (m.is_verified) { body.innerHTML = m.answer; } // HTML куратора, доверенный контент
+  else { body.textContent = m.answer; }
+}
+
+function renderError(text, message) {
+  const el = addMsg(`
+    <div class="msg">
+      <div class="msg-who"><div class="avatar" style="background:#dd5b00">!</div><span>Ассистент</span></div>
+      <div class="msg-e">
+        <p></p>
+        <button class="retry-btn" type="button">Повторить</button>
+      </div>
+    </div>`);
+  el.querySelector('p').textContent = `Не удалось получить ответ: ${message}`;
+  el.querySelector('.retry-btn').addEventListener('click', () => {
+    el.closest('.msg').remove();
+    ask(text);
+  });
+}
+
+/* ===== Ввод ===== */
+
+function updateCounter() {
+  const len = input.value.length;
+  counter.textContent = `${len} / 2000`;
+  counter.classList.toggle('warn', len > 1800);
+}
+input.addEventListener('input', () => {
+  updateCounter();
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 160) + 'px';
+  if (!state.busy) sendBtn.disabled = !input.value.trim();
+});
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(input.value); }
+});
+sendBtn.addEventListener('click', () => ask(input.value));
+
+/* ===== Навигация ===== */
+
+function select(c) {
+  state.cur = c;
+  if (c) location.hash = c.slug;
+  renderSidebar();
+  renderHead();
+  messages.innerHTML = '';
+  state.readyDocs = [];
+  $('#docMsg').hidden = true;
+  loadHistory();
+  loadDocs();
+}
+
+document.addEventListener('click', e => {
+  const collBtn = e.target.closest('[data-coll]');
+  if (collBtn) {
+    const c = state.collections.find(x => x.slug === collBtn.dataset.coll);
+    if (c && (!state.cur || c.id !== state.cur.id)) { select(c); scroll.scrollTop = 0; }
+    return;
+  }
+  const pr = e.target.closest('[data-prompt]');
+  if (pr) { ask(pr.dataset.prompt); return; }
+  if (e.target.closest('#newDialog')) {
+    sessionId = crypto.randomUUID();
+    sessionStorage.setItem('tetrad.session', sessionId);
+    renderEmpty();
+    scroll.scrollTop = 0;
+  }
+});
+
+$('#docFile').addEventListener('change', e => {
+  uploadFiles([...e.target.files]);
+  e.target.value = '';
+});
+
+/* ===== Старт ===== */
+
+(async () => {
+  try { state.collections = await api('/collections'); }
+  catch { state.collections = []; }
+  $('#collList').innerHTML = state.collections.length
+    ? ''
+    : '<div class="side-loading">Баз ещё нет — создайте первую через сиды или CLI.</div>';
+  const fromHash = state.collections.find(c => c.slug === decodeURIComponent(location.hash.slice(1)));
+  if (fromHash || state.collections.length) select(fromHash || state.collections[0]);
+  input.focus();
+})();

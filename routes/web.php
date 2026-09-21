@@ -2,6 +2,6 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// «Тетрадь»: SPA без сборки — Blade-каркас, данные и чат живут в public/js/app.js
+// поверх JSON API (/api/collections/*).
+Route::view('/', 'chat');

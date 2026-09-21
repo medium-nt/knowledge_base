@@ -1,6 +1,7 @@
 <?php
 
 use App\AI\Exceptions\LlmException;
+use App\Services\Ingestion\IngestionException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -25,6 +26,15 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (LlmException $e, Request $request) {
             if ($request->is('api/*')) {
                 return response()->json(['message' => 'ИИ-провайдер недоступен: '.mb_substr($e->getMessage(), 0, 200)], 502);
+            }
+
+            return null;
+        });
+
+        // Конфликт ingestion-а (дубликат файла): 409 вместо 500.
+        $exceptions->render(function (IngestionException $e, Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json(['message' => $e->getMessage()], 409);
             }
 
             return null;
