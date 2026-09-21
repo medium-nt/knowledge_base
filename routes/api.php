@@ -1,0 +1,14 @@
+<?php
+
+use App\Http\Controllers\Api\ChatApiController;
+use App\Http\Controllers\Api\CollectionApiController;
+use Illuminate\Support\Facades\Route;
+
+// API чат-рантайма базы знаний. Auth появится на этапе ролей (этап 6),
+// до этого эндпоинты открыты внутри контура установки.
+
+Route::get('/collections', [CollectionApiController::class, 'index']);
+Route::get('/collections/{collection}', [CollectionApiController::class, 'show']);
+
+Route::post('/collections/{collection}/ask', [ChatApiController::class, 'ask']);
+Route::get('/collections/{collection}/messages', [ChatApiController::class, 'history']);
