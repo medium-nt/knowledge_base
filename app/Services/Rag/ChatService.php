@@ -30,6 +30,7 @@ final class ChatService
         private readonly Retriever $retriever,
         private readonly CorrectionMatcher $corrections,
         private readonly PromptBuilder $prompts,
+        private readonly GreetingResponder $greetings,
     ) {}
 
     /**
@@ -43,6 +44,16 @@ final class ChatService
         $sessionId ??= (string) Str::uuid();
         $question = trim(mb_substr($question, 0, (int) config('rag.limits.max_question_length')));
         $startedAt = microtime(true);
+
+        // 0. Этикетные сообщения (приветствие/благодарность) — без RAG и LLM.
+        $greeting = $this->greetings->response($collection, $question);
+        if ($greeting !== null) {
+            return $this->log($collection, $sessionId, $user, $question, [
+                'answer' => $greeting,
+                'sources' => [],
+                'latency_ms' => $this->elapsedMs($startedAt),
+            ]);
+        }
 
         // 1. Проверенные ответы — до векторного поиска (слой самоисправления).
         $matched = $this->corrections->match($collection, $question);

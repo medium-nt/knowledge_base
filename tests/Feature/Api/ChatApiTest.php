@@ -9,17 +9,19 @@ use App\AI\LlmRequest;
 use App\AI\LlmResponse;
 use App\Contracts\EmbeddingDriver;
 use App\Contracts\LlmDriver;
+use App\Models\ChatMessage;
 use App\Models\Chunk;
 use App\Models\Collection;
 use App\Models\Document;
 use App\Services\SettingsRepository;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Pgvector\Vector;
 use Tests\TestCase;
 
 /**
- * HTTP API чата: вопрос базе, валидация, история сессии, списки баз,
- * ошибки (404/422/502) — JSON-контракт для UI «Тетрадь».
+ * HTTP API чата: вопрос базе, валидация, история сессии, список диалогов,
+ * списки баз, ошибки (404/422/502) — JSON-контракт для UI.
  */
 final class ChatApiTest extends TestCase
 {
@@ -114,6 +116,47 @@ final class ChatApiTest extends TestCase
             ->assertJsonPath('data.0.slug', $collection->slug)
             ->assertJsonPath('data.0.documents_count', 1)
             ->assertJsonPath('data.0.ready_documents_count', 1);
+    }
+
+    /**
+     * GET sessions: список диалогов базы — по убыванию свежести, названием
+     * служит первый вопрос; сессии только с ошибками LLM не показываются.
+     */
+    public function test_sessions_list_for_sidebar(): void
+    {
+        $collection = Collection::factory()->create();
+        $old = Carbon::now()->subHour();
+        ChatMessage::factory()->for($collection)->create([
+            'session_id' => '11111111-1111-1111-1111-111111111111',
+            'question' => 'Как оформить отпуск?',
+            'created_at' => $old,
+        ]);
+        ChatMessage::factory()->for($collection)->create([
+            'session_id' => '11111111-1111-1111-1111-111111111111',
+            'question' => 'А командировка?',
+            'created_at' => $old->copy()->addMinute(),
+        ]);
+        ChatMessage::factory()->for($collection)->create([
+            'session_id' => '22222222-2222-2222-2222-222222222222',
+            'question' => 'Про отчёты по ТС',
+        ]);
+        ChatMessage::factory()->for($collection)->create([
+            'session_id' => '33333333-3333-3333-3333-333333333333',
+            'answer' => null,
+            'error' => 'ИИ-провайдер недоступен',
+        ]);
+        ChatMessage::factory()->create(); // другая база — не попадает
+
+        $response = $this->getJson("/api/collections/{$collection->slug}/sessions");
+
+        $response->assertOk()->assertJsonCount(2, 'data');
+        $first = $response->json('data.0');
+        $this->assertSame('22222222-2222-2222-2222-222222222222', $first['session_id']);
+        $this->assertSame('Про отчёты по ТС', $first['title']);
+        $this->assertSame(1, $first['messages_count']);
+        $second = $response->json('data.1');
+        $this->assertSame('Как оформить отпуск?', $second['title']);
+        $this->assertSame(2, $second['messages_count']);
     }
 
     /**

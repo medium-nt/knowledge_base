@@ -169,6 +169,21 @@ async function refreshCollections() {
 
 /* ===== История и пустое состояние ===== */
 
+/**
+ * Список диалогов базы для сайдбара (активный подсвечен).
+ */
+async function loadSessions() {
+  if (!state.cur) return;
+  let list = [];
+  try { list = await api(`/collections/${state.cur.slug}/sessions`); }
+  catch { return; }
+  $('#dialogList').innerHTML = list.map(s => `
+    <button class="side-btn side-dialog ${s.session_id === sessionId ? 'is-active' : ''}" data-dialog="${s.session_id}" title="${esc(s.title || 'Диалог')}">
+      <span class="dlg-name">${esc(s.title || 'Без названия')}</span>
+      <span class="side-count">${s.messages_count}</span>
+    </button>`).join('');
+}
+
 async function loadHistory() {
   let history = [];
   try { history = await api(`/collections/${state.cur.slug}/messages?session_id=${encodeURIComponent(sessionId)}`); }
@@ -248,6 +263,7 @@ async function ask(text) {
   } finally {
     state.busy = false;
     sendBtn.disabled = !input.value.trim();
+    loadSessions();
   }
 }
 
@@ -318,9 +334,22 @@ function select(c) {
   $('#docMsg').hidden = true;
   loadHistory();
   loadDocs();
+  loadSessions();
 }
 
 document.addEventListener('click', e => {
+  const dlg = e.target.closest('[data-dialog]');
+  if (dlg) {
+    if (dlg.dataset.dialog !== sessionId) {
+      sessionId = dlg.dataset.dialog;
+      sessionStorage.setItem('kb.session', sessionId);
+      messages.innerHTML = '';
+      loadHistory();
+      loadSessions();
+      scroll.scrollTop = 0;
+    }
+    return;
+  }
   const del = e.target.closest('[data-del]');
   if (del) {
     const item = docsById(del.dataset.del);
@@ -339,6 +368,7 @@ document.addEventListener('click', e => {
     sessionId = crypto.randomUUID();
     sessionStorage.setItem('kb.session', sessionId);
     renderEmpty();
+    loadSessions();
     scroll.scrollTop = 0;
   }
 });

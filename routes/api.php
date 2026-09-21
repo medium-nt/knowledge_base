@@ -13,6 +13,7 @@ Route::get('/collections/{collection}', [CollectionApiController::class, 'show']
 
 Route::post('/collections/{collection}/ask', [ChatApiController::class, 'ask']);
 Route::get('/collections/{collection}/messages', [ChatApiController::class, 'history']);
+Route::get('/collections/{collection}/sessions', [ChatApiController::class, 'sessions']);
 
 Route::get('/collections/{collection}/documents', [DocumentApiController::class, 'index']);
 Route::post('/collections/{collection}/documents', [DocumentApiController::class, 'store']);

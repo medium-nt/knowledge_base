@@ -184,6 +184,39 @@ final class ChatServiceTest extends TestCase
     }
 
     /**
+     * Приветствие перехватывается без обращения к RAG и LLM: LLM-стаб
+     * бросает исключение при вызове — тест зелёный, только если его не звали.
+     */
+    public function test_greeting_intercepted_without_llm(): void
+    {
+        $collection = Collection::factory()->create(['name' => 'Регламенты']);
+        $this->stubAi(['привет' => [1.0, 0.0, 0.0, 0.0]], failing: true);
+
+        $message = $this->service()->ask($collection, 'Привет!');
+
+        $this->assertStringContainsString('Здравствуйте', $message->answer);
+        $this->assertStringContainsString('Регламенты', $message->answer);
+        $this->assertSame([], $message->sources);
+        $this->assertFalse((bool) $message->low_confidence);
+        $this->assertNull($message->error);
+    }
+
+    /**
+     * Приветствие с содержательным вопросом идёт обычным RAG-путём.
+     */
+    public function test_greeting_with_question_goes_to_rag(): void
+    {
+        $collection = Collection::factory()->create();
+        $this->stubAi(['Привет! Как оформить отпуск?' => [1.0, 0.0, 0.0, 0.0]]);
+        $document = $this->readyDocument($collection);
+        $this->chunkOf($document, [1.0, 0.0, 0.0, 0.0]);
+
+        $message = $this->service()->ask($collection, 'Привет! Как оформить отпуск?');
+
+        $this->assertSame('Тестовый ответ ассистента.', $message->answer);
+    }
+
+    /**
      * Готовый документ базы.
      */
     private function readyDocument(Collection $collection, string $name = 'Документ.docx'): Document

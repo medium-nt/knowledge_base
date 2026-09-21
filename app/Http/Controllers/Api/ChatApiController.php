@@ -9,13 +9,18 @@ use App\Http\Resources\ChatMessageResource;
 use App\Models\ChatMessage;
 use App\Models\Collection;
 use App\Services\Rag\ChatService;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
- * Чат-эндпоинты API: вопрос базе знаний и история сессии диалога.
+ * Чат-эндпоинты API: вопрос базе знаний, история сессии и список диалогов.
  */
 final class ChatApiController extends Controller
 {
+    /** Диалогов в сайдбаре, не больше. */
+    private const SESSIONS_LIMIT = 20;
+
     public function __construct(private readonly ChatService $chat) {}
 
     /**
@@ -50,6 +55,37 @@ final class ChatApiController extends Controller
             ->get();
 
         return ChatMessageResource::collection($messages);
+    }
+
+    /**
+     * Список диалогов базы для сайдбара: свежие сверху, название — первый
+     * вопрос сессии. Сессии без единого полученного ответа не показываются.
+     */
+    public function sessions(string $collection): JsonResponse
+    {
+        $collectionModel = $this->resolveCollection($collection);
+
+        $sessions = ChatMessage::query()
+            ->where('collection_id', $collectionModel->id)
+            ->whereNotNull('answer')
+            ->groupBy('session_id')
+            ->orderByDesc('max_created')
+            ->limit(self::SESSIONS_LIMIT)
+            ->selectRaw('session_id, min(id) as min_id, max(created_at) as max_created, count(*) as messages_count')
+            ->get();
+
+        $titles = ChatMessage::query()
+            ->whereIn('id', $sessions->pluck('min_id'))
+            ->pluck('question', 'id');
+
+        return response()->json([
+            'data' => $sessions->map(fn ($s) => [
+                'session_id' => $s->session_id,
+                'title' => mb_substr((string) $titles[$s->min_id], 0, 80),
+                'messages_count' => (int) $s->messages_count,
+                'last_at' => $s->max_created ? Carbon::parse($s->max_created)->toIso8601String() : null,
+            ]),
+        ]);
     }
 
     /**

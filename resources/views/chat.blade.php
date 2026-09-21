@@ -24,11 +24,12 @@
     <div class="side-label">Базы знаний</div>
     <div id="collList"><div class="side-loading">Загружаем базы…</div></div>
 
-    <div class="side-label">Диалог</div>
+    <div class="side-label">Диалоги</div>
     <button class="side-new" id="newDialog" type="button">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       Новый диалог
     </button>
+    <div id="dialogList"></div>
   </nav>
 
   <main class="main">
