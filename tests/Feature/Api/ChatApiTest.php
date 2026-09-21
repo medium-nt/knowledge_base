@@ -13,6 +13,7 @@ use App\Models\ChatMessage;
 use App\Models\Chunk;
 use App\Models\Collection;
 use App\Models\Document;
+use App\Models\Feedback;
 use App\Services\SettingsRepository;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -157,6 +158,50 @@ final class ChatApiTest extends TestCase
         $second = $response->json('data.1');
         $this->assertSame('Как оформить отпуск?', $second['title']);
         $this->assertSame(2, $second['messages_count']);
+    }
+
+    /**
+     * DELETE sessions/{id}: реплики сессии удаляются (вместе с отзывами),
+     * соседние сессии и та же сессия в другой базе не трогаются.
+     */
+    public function test_destroy_session_deletes_only_its_messages(): void
+    {
+        $collection = Collection::factory()->create();
+        $sessionId = '11111111-1111-1111-1111-111111111111';
+        $message = ChatMessage::factory()->for($collection)->create(['session_id' => $sessionId]);
+        ChatMessage::factory()->for($collection)->create([
+            'session_id' => $sessionId,
+            'answer' => null,
+            'error' => 'ИИ-провайдер недоступен',
+        ]);
+        ChatMessage::factory()->for($collection)->create([
+            'session_id' => '22222222-2222-2222-2222-222222222222',
+        ]);
+        ChatMessage::factory()->create(['session_id' => $sessionId]); // та же сессия в другой базе
+        Feedback::factory()->for($message->user)->create(['chat_message_id' => $message->id]);
+
+        $this->deleteJson("/api/collections/{$collection->slug}/sessions/{$sessionId}")
+            ->assertNoContent();
+
+        $this->assertDatabaseMissing('chat_messages', ['id' => $message->id]);
+        $this->assertDatabaseCount('chat_messages', 2); // соседняя сессия + другая база
+        $this->assertDatabaseMissing('feedback', ['chat_message_id' => $message->id]);
+    }
+
+    /**
+     * DELETE sessions/{id}: 404 для неизвестной сессии и чужой базы.
+     */
+    public function test_destroy_session_returns_404_for_unknown(): void
+    {
+        $collection = Collection::factory()->create();
+
+        $this->deleteJson("/api/collections/{$collection->slug}/sessions/00000000-0000-0000-0000-000000000000")
+            ->assertNotFound()
+            ->assertJsonPath('message', 'Диалог не найден.');
+
+        $this->deleteJson('/api/collections/nope/sessions/00000000-0000-0000-0000-000000000000')
+            ->assertNotFound()
+            ->assertJsonPath('message', 'База знаний не найдена.');
     }
 
     /**

@@ -12,6 +12,7 @@ use App\Services\Rag\ChatService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 
 /**
  * Чат-эндпоинты API: вопрос базе знаний, история сессии и список диалогов.
@@ -86,6 +87,24 @@ final class ChatApiController extends Controller
                 'last_at' => $s->max_created ? Carbon::parse($s->max_created)->toIso8601String() : null,
             ]),
         ]);
+    }
+
+    /**
+     * Удалить диалог: все реплики сессии в рамках базы уходят вместе
+     * с фидбеком на них (FK cascade). Сессии в других базах не затрагиваются.
+     */
+    public function destroySession(string $collection, string $session): Response
+    {
+        $collectionModel = $this->resolveCollection($collection);
+
+        $deleted = ChatMessage::query()
+            ->where('collection_id', $collectionModel->id)
+            ->where('session_id', $session)
+            ->delete();
+
+        abort_if($deleted === 0, 404, 'Диалог не найден.');
+
+        return response()->noContent();
     }
 
     /**

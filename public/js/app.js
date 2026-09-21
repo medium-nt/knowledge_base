@@ -181,7 +181,26 @@ async function loadSessions() {
     <button class="side-btn side-dialog ${s.session_id === sessionId ? 'is-active' : ''}" data-dialog="${s.session_id}" title="${esc(s.title || 'Диалог')}">
       <span class="dlg-name">${esc(s.title || 'Без названия')}</span>
       <span class="side-count">${s.messages_count}</span>
+      <span class="dlg-del" data-dialog-del="${s.session_id}" data-title="${esc(s.title || 'Без названия')}" title="Удалить диалог" role="button">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg>
+      </span>
     </button>`).join('');
+}
+
+/**
+ * Удалить диалог: реплики сессии уходят из истории; если удалили текущий —
+ * начинаем новый чистый диалог.
+ */
+async function deleteDialog(id, title) {
+  if (!confirm(`Удалить диалог «${title}»? Его вопросы и ответы исчезнут навсегда.`)) return;
+  try { await api(`/collections/${state.cur.slug}/sessions/${id}`, { method: 'DELETE' }); }
+  catch (e) { alert(e.message); return; }
+  if (id === sessionId) {
+    sessionId = crypto.randomUUID();
+    sessionStorage.setItem('kb.session', sessionId);
+    renderEmpty();
+  }
+  loadSessions();
 }
 
 async function loadHistory() {
@@ -338,6 +357,11 @@ function select(c) {
 }
 
 document.addEventListener('click', e => {
+  const dlgDel = e.target.closest('[data-dialog-del]');
+  if (dlgDel) {
+    deleteDialog(dlgDel.dataset.dialogDel, dlgDel.dataset.title);
+    return;
+  }
   const dlg = e.target.closest('[data-dialog]');
   if (dlg) {
     if (dlg.dataset.dialog !== sessionId) {

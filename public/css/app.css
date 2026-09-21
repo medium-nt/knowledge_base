@@ -69,6 +69,10 @@ button { font: inherit; cursor: pointer; background: none; border: none; color: 
 .side-new:hover { background: rgba(0,0,0,0.045); color: var(--ink); }
 .side-dialog .dlg-name { flex: 1; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; font-weight: 400; }
+.dlg-del { flex: 0 0 auto; display: grid; place-items: center; width: 20px; height: 20px;
+  border-radius: 4px; color: var(--ink-3); opacity: 0; transition: opacity 0.12s; }
+.side-dialog:hover .dlg-del, .side-dialog:focus-within .dlg-del { opacity: 1; }
+.dlg-del:hover { background: var(--red-bg); color: var(--red-ink); }
 
 /* ===== Основная зона ===== */
 .main { display: flex; flex-direction: column; background: var(--bg);
