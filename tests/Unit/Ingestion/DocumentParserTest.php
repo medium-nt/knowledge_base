@@ -107,6 +107,19 @@ final class DocumentParserTest extends TestCase
     }
 
     /**
+     * pdf с битой структурой: smalot кидает и PHP-warning (Laravel поднимает
+     * его в исключение), и сырые исключения — снаружи должно быть только
+     * понятное IngestionException, воркер не падает.
+     */
+    public function test_parse_broken_pdf_wraps_into_ingestion_exception(): void
+    {
+        $this->expectException(IngestionException::class);
+        $this->expectExceptionMessage('Не удалось разобрать PDF');
+
+        (new DocumentParser)->parse(self::FIXTURES.'/broken_xref.pdf');
+    }
+
+    /**
      * Неподдерживаемое расширение — понятное исключение.
      */
     public function test_unsupported_extension_throws(): void

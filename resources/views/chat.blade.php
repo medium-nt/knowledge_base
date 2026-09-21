@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>Тетрадь · Ассистент по базе знаний</title>
+<title>База знаний · Ассистент по документам</title>
 <link rel="preload" href="{{ asset('css/app.css') }}" as="style">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ asset('css/app.css') }}">
@@ -14,10 +14,10 @@
 
   <nav class="sidebar" aria-label="Разделы ассистента">
     <div class="ws">
-      <div class="ws-mark">Т</div>
+      <div class="ws-mark">Б</div>
       <div>
-        <div class="ws-name">Тетрадь</div>
-        <div class="ws-plan">Ассистент по базе знаний</div>
+        <div class="ws-name">База знаний</div>
+        <div class="ws-plan">Ассистент по документам</div>
       </div>
     </div>
 

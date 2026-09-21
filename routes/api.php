@@ -16,3 +16,4 @@ Route::get('/collections/{collection}/messages', [ChatApiController::class, 'his
 
 Route::get('/collections/{collection}/documents', [DocumentApiController::class, 'index']);
 Route::post('/collections/{collection}/documents', [DocumentApiController::class, 'store']);
+Route::delete('/collections/{collection}/documents/{document}', [DocumentApiController::class, 'destroy']);

@@ -118,4 +118,33 @@ final class DocumentsApiTest extends TestCase
         $this->getJson('/api/collections/no-such/documents')->assertNotFound();
         $this->postJson('/api/collections/no-such/documents', ['file' => $file])->assertNotFound();
     }
+
+    /**
+     * Удаление документа убирает его фрагменты (эмбеддинги) из поиска.
+     */
+    public function test_delete_removes_document_and_chunks(): void
+    {
+        $collection = Collection::factory()->create();
+        $document = Document::factory()->for($collection)->create(['status' => Document::STATUS_READY]);
+        Chunk::factory()->count(2)->for($document)->create();
+
+        $response = $this->deleteJson("/api/collections/{$collection->slug}/documents/{$document->id}");
+
+        $response->assertNoContent();
+        $this->assertSoftDeleted('documents', ['id' => $document->id]);
+        $this->assertSame(0, Chunk::query()->where('document_id', $document->id)->count());
+    }
+
+    /**
+     * Документ из другой базы удалить через эту базу нельзя.
+     */
+    public function test_delete_document_of_other_collection_not_found(): void
+    {
+        $collection = Collection::factory()->create();
+        $document = Document::factory()->create(); // другая база
+
+        $this->deleteJson("/api/collections/{$collection->slug}/documents/{$document->id}")
+            ->assertNotFound();
+        $this->assertDatabaseHas('documents', ['id' => $document->id]);
+    }
 }

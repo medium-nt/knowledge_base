@@ -24,7 +24,7 @@ return [
     | из 05kbm). Внимание: pgvector-оператор <=> возвращает расстояние
     | (меньше — лучше), порог расстояния = 1 - relevance_threshold.
     */
-    'relevance_threshold' => 0.80,
+    'relevance_threshold' => (float) env('RAG_RELEVANCE_THRESHOLD', 0.80),
 
     /*
     | Порог матча «проверенных ответов» (Correction): минимальная cosine

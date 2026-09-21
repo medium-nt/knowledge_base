@@ -1,11 +1,11 @@
-/* «Тетрадь»: чат поверх JSON API базы знаний. Без сборки, vanilla JS. */
+/* «База знаний»: чат поверх JSON API. Без сборки, vanilla JS. */
 'use strict';
 
 const STATUS_LABEL = { queued: 'в очереди', parsing: 'разбор', embedding: 'индексация', ready: 'готов', failed: 'ошибка' };
 const STATUS_CLASS = { queued: 'is-queued', parsing: 'is-progress', embedding: 'is-progress', ready: 'is-ready', failed: 'is-failed' };
 const IN_PROGRESS = ['queued', 'parsing', 'embedding'];
 
-const state = { collections: [], cur: null, readyDocs: [], busy: false, docsTimer: null };
+const state = { collections: [], cur: null, docs: [], readyDocs: [], busy: false, docsTimer: null };
 let sessionId = ensureSession();
 
 const $ = s => document.querySelector(s);
@@ -15,8 +15,8 @@ const sendBtn = $('#sendBtn'), counter = $('#counter');
 /* ===== Утилиты ===== */
 
 function ensureSession() {
-  let id = sessionStorage.getItem('tetrad.session');
-  if (!id) { id = crypto.randomUUID(); sessionStorage.setItem('tetrad.session', id); }
+  let id = sessionStorage.getItem('kb.session');
+  if (!id) { id = crypto.randomUUID(); sessionStorage.setItem('kb.session', id); }
   return id;
 }
 
@@ -88,7 +88,15 @@ async function loadDocs() {
   }
 }
 
+/**
+ * Документ из последнего загруженного списка панели (для имени при удалении).
+ */
+function docsById(id) {
+  return state.docs.find(d => String(d.id) === String(id));
+}
+
 function renderDocs(docs) {
+  state.docs = docs;
   const total = docs.length;
   const ready = docs.filter(d => d.status === 'ready').length;
   $('#docPanelCount').textContent = total ? `· ${ready} / ${total}` : '';
@@ -104,6 +112,9 @@ function renderDocs(docs) {
       <span class="doc-name" ${d.status === 'failed' && d.error ? `title="${esc(d.error)}"` : ''}>${esc(d.original_name)}</span>
       <span class="doc-chunks">${d.status === 'ready' ? plural(d.chunks_count, 'фрагмент', 'фрагмента', 'фрагментов') : `v${d.version}`}</span>
       <span class="doc-status ${STATUS_CLASS[d.status] || ''}">${STATUS_LABEL[d.status] || d.status}</span>
+      <button class="doc-del" type="button" data-del="${d.id}" title="Удалить документ и его фрагменты">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg>
+      </button>
     </div>`).join('');
   state.readyDocs = docs.filter(d => d.status === 'ready');
   maybeRefreshEmpty();
@@ -128,6 +139,21 @@ async function uploadFiles(fileList) {
   } else {
     msg.className = 'doc-msg is-ok';
     msg.textContent = fileList.length === 1 ? 'Документ загружен, обработка в очереди.' : 'Документы загружены, обработка в очереди.';
+  }
+  await refreshCollections();
+  await loadDocs();
+}
+
+async function deleteDocument(id, name) {
+  if (!confirm(`Удалить документ «${name}»? Его фрагменты уйдут из поиска, старые диалоги останутся с источниками.`)) return;
+  try {
+    await api(`/collections/${state.cur.slug}/documents/${id}`, { method: 'DELETE' });
+    $('#docMsg').hidden = true;
+  } catch (e) {
+    const msg = $('#docMsg');
+    msg.hidden = false;
+    msg.className = 'doc-msg is-error';
+    msg.textContent = e.message;
   }
   await refreshCollections();
   await loadDocs();
@@ -202,7 +228,7 @@ async function ask(text) {
 
   const skl = addMsg(`
     <div class="msg">
-      <div class="msg-who"><div class="avatar">Т</div><span>Ассистент</span></div>
+      <div class="msg-who"><div class="avatar">Б</div><span>Ассистент</span></div>
       <div class="skl">
         <div class="skl-line"></div><div class="skl-line"></div><div class="skl-line"></div>
         <div class="skl-note">Ищу в ${state.cur.documents_count} ${plural(state.cur.documents_count, 'документе', 'документах', 'документах')}…</div>
@@ -234,10 +260,10 @@ function renderAnswer(m) {
   const el = addMsg(`
     <div class="msg">
       <div class="msg-who">
-        <div class="avatar">Т</div><span>Ассистент</span>
+        <div class="avatar">Б</div><span>Ассистент</span>
         ${m.is_verified ? '<span class="verified-badge">✓ Проверенный ответ</span>' : ''}
       </div>
-      <div class="msg-a ${m.is_verified ? 'verified' : 'plain'}${m.low_confidence ? ' is-muted' : ''}"></div>
+      <div class="msg-a ${m.is_verified ? 'verified' : 'plain'}${m.low_confidence ? ' is-low' : ''}"></div>
       ${sources ? `<div class="sources"><div class="sources-label">Источники</div>${sources}</div>` : ''}
     </div>`);
 
@@ -295,6 +321,12 @@ function select(c) {
 }
 
 document.addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    const item = docsById(del.dataset.del);
+    deleteDocument(del.dataset.del, item ? item.original_name : 'документ');
+    return;
+  }
   const collBtn = e.target.closest('[data-coll]');
   if (collBtn) {
     const c = state.collections.find(x => x.slug === collBtn.dataset.coll);
@@ -305,7 +337,7 @@ document.addEventListener('click', e => {
   if (pr) { ask(pr.dataset.prompt); return; }
   if (e.target.closest('#newDialog')) {
     sessionId = crypto.randomUUID();
-    sessionStorage.setItem('tetrad.session', sessionId);
+    sessionStorage.setItem('kb.session', sessionId);
     renderEmpty();
     scroll.scrollTop = 0;
   }

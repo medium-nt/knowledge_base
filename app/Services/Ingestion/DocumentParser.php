@@ -6,6 +6,7 @@ use PhpOffice\PhpWord\Element\Table;
 use PhpOffice\PhpWord\Element\TextRun;
 use PhpOffice\PhpWord\IOFactory;
 use Smalot\PdfParser\Parser as PdfParser;
+use Throwable;
 
 /**
  * Извлечение текста из загруженных документов: pdf (по страницам),
@@ -46,16 +47,29 @@ final class DocumentParser
     /**
      * PDF: страница = секция (мета page для ссылки на источник).
      *
+     * smalot/pdfparser на PDF с битым xref (смещения в никуда) кидает
+     * PHP-warning «Undefined array key», восстанавливая текст по объектам;
+     * Laravel превращает warning в исключение, поэтому на время парсинга
+     * подавляем warnings — реальный отказ парсинга всё равно бросится.
+     *
      * @return list<ParserSection>
      */
     private function parsePdf(string $path): array
     {
         $sections = [];
-        foreach ((new PdfParser)->parseFile($path)->getPages() as $i => $page) {
-            $text = $page->getText();
-            if (trim($text) !== '') {
-                $sections[] = ['text' => $text, 'meta' => ['page' => $i + 1]];
+        $level = error_reporting(E_ERROR | E_PARSE);
+        try {
+            $pages = (new PdfParser)->parseFile($path)->getPages();
+            foreach ($pages as $i => $page) {
+                $text = $page->getText();
+                if (trim($text) !== '') {
+                    $sections[] = ['text' => $text, 'meta' => ['page' => $i + 1]];
+                }
             }
+        } catch (Throwable $e) {
+            throw new IngestionException('Не удалось разобрать PDF: '.mb_substr($e->getMessage(), 0, 200));
+        } finally {
+            error_reporting($level);
         }
 
         return $sections;

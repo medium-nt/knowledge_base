@@ -6,7 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Главная страница «Тетрадь» рендерит каркас чата, данные догружает JS из API.
+ * Главная страница «База знаний» рендерит каркас чата, данные догружает JS из API.
  */
 final class ChatPageTest extends TestCase
 {
@@ -18,7 +18,7 @@ final class ChatPageTest extends TestCase
 
         $response->assertOk()
             ->assertViewIs('chat')
-            ->assertSee('Тетрадь', false)
+            ->assertSee('База знаний', false)
             ->assertSee('Базы знаний', false)
             ->assertSee('id="question"', false)
             ->assertSee('ИИ может ошибаться', false);
