@@ -144,12 +144,53 @@ async function loadCorrections() {
 
 /* ===== Форма проверенного ответа ===== */
 
+const editor = $('#corrAnswer');
+
+/**
+ * Кнопки форматирования: полужирный, курсив, списки, снятие формата.
+ * execCommand устарел в спеке, но поддерживается всеми браузерами — для
+ * внутреннего инструмента куратора этого достаточно (v1 без библиотек).
+ */
+document.querySelector('.wys-toolbar').addEventListener('mousedown', e => {
+  const btn = e.target.closest('[data-cmd]');
+  if (!btn) return;
+  e.preventDefault(); // не уводить фокус из редактора
+  document.execCommand(btn.dataset.cmd, false, null);
+});
+
+/**
+ * Вставка из буфера — только чистый текст: без стилей и мусора Word/браузера.
+ */
+editor.addEventListener('paste', e => {
+  e.preventDefault();
+  const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+  document.execCommand('insertText', false, text);
+});
+
+/**
+ * Текст ответа: пустой редактор (только <br>/&nbsp;) считается пустым.
+ */
+function answerHtml() {
+  const html = editor.innerHTML
+    .replace(/<br\s*\/?>(\s*<br\s*\/?>)+/g, '<br>')
+    .replace(/&nbsp;/g, ' ')
+    .trim();
+  return editor.textContent.trim() === '' ? '' : html;
+}
+
+/**
+ * Заполнить редактор ответа.
+ */
+function setAnswer(html) {
+  editor.innerHTML = html || '';
+}
+
 function openForm({ correction = null, feedbackId = null, question = '', answer = '' } = {}) {
   $('#corrFormTitle').textContent = correction ? 'Правка проверенного ответа' : 'Новый проверенный ответ';
   $('#corrId').value = correction ? correction.id : '';
   $('#corrFeedback').value = feedbackId || '';
   $('#corrQuestion').value = question || (correction ? correction.question : '');
-  $('#corrAnswer').value = answer || (correction ? correction.answer_html : '');
+  setAnswer(answer || (correction ? correction.answer_html : ''));
   $('#corrAliases').value = correction && correction.aliases ? correction.aliases.join(', ') : '';
   $('#corrActive').checked = correction ? correction.is_active : true;
   $('#corrForm').hidden = false;
@@ -160,9 +201,11 @@ function openForm({ correction = null, feedbackId = null, question = '', answer 
 async function saveForm() {
   if (!state.cur) return;
   const id = $('#corrId').value;
+  const answer = answerHtml();
+  if (!answer) { alert('Укажите текст ответа.'); editor.focus(); return; }
   const body = JSON.stringify({
     question: $('#corrQuestion').value.trim(),
-    answer_html: $('#corrAnswer').value.trim(),
+    answer_html: answer,
     aliases: $('#corrAliases').value.split(',').map(s => s.trim()).filter(Boolean),
     is_active: $('#corrActive').checked,
     ...(id ? {} : { feedback_id: $('#corrFeedback').value || undefined }),

@@ -23,6 +23,9 @@
   --font: 'Inter', -apple-system, system-ui, 'Segoe UI', sans-serif;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
+/* авторские display-правила сильнее UA-стиля [hidden] — без !important
+   атрибут hidden перестаёт прятать элементы (грабля страницы куратора) */
+[hidden] { display: none !important; }
 html { font-feature-settings: "lnum" 1; }
 body {
   font-family: var(--font); background: var(--bg-alt); color: var(--ink);
@@ -244,7 +247,9 @@ h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.625px; line-height: 1
 .fb-btn { display: grid; place-items: center; width: 27px; height: 27px;
   border-radius: 6px; color: var(--ink-3); }
 .fb-btn:hover { background: rgba(0,0,0,0.055); color: var(--ink); }
-.fb.is-done .fb-btn { pointer-events: none; color: var(--green-ink); background: var(--green-bg); }
+.fb.is-done .fb-btn { pointer-events: none; color: var(--ink-3); }
+.fb.is-done .fb-btn.is-picked[data-vote="1"] { color: var(--green-ink); background: var(--green-bg); }
+.fb.is-done .fb-btn.is-picked[data-vote="-1"] { color: var(--red-ink); background: var(--red-bg); }
 .fb-note { font-size: 12.5px; color: var(--ink-3); margin-left: 8px; }
 .fb-form { display: none; margin-top: 8px; gap: 8px; align-items: flex-end; }
 .fb.is-open .fb-form { display: flex; }
@@ -304,6 +309,12 @@ h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.625px; line-height: 1
   margin-bottom: 8px; }
 .triage-q { font-weight: 600; font-size: 15px; margin-bottom: 6px; }
 .triage-a { font-size: 14px; color: var(--ink-2); margin-bottom: 6px; white-space: pre-line; }
+/* HTML куратора: списки с отступом (глобальный reset его срезает),
+   pre-line выключаем — иначе переводы строк в разметке дают лишние разрывы */
+.triage-a.verified { white-space: normal; }
+.triage-a.verified ul, .triage-a.verified ol { padding-left: 22px; margin: 4px 0; }
+.triage-a.verified li { margin: 2px 0; }
+.triage-a.verified p, .triage-a.verified div { margin: 4px 0; }
 .triage-a.is-empty { color: var(--ink-3); font-style: italic; }
 .triage-a.verified { color: var(--ink); }
 .card .sources { margin: 6px 0 4px; }
@@ -342,3 +353,18 @@ h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.625px; line-height: 1
 .check input { width: 16px; height: 16px; accent-color: var(--blue); cursor: pointer; }
 .form-actions { display: flex; gap: 8px; }
 .form-note { font-size: 12.5px; color: var(--ink-3); }
+/* Мини-WYSIWYG ответа: панель кнопок + contenteditable, без библиотек */
+.wysiwyg { border: 1px solid var(--border-input); border-radius: var(--r-btn);
+  overflow: hidden; }
+.wysiwyg:focus-within { border-color: var(--blue); }
+.wys-toolbar { display: flex; align-items: center; gap: 2px; padding: 5px 6px;
+  border-bottom: 1px solid var(--border); background: var(--bg-alt); flex-wrap: wrap; }
+.wys-toolbar button { font-size: 12.5px; font-weight: 500; color: var(--ink-2);
+  padding: 4px 8px; border-radius: 4px; }
+.wys-toolbar button:hover { background: rgba(0,0,0,0.06); color: var(--ink); }
+.wys-sep { width: 1px; height: 16px; background: var(--border); margin: 0 4px; }
+.wys-area { min-height: 120px; max-height: 320px; overflow-y: auto; padding: 9px 11px;
+  font-size: 14.5px; line-height: 1.55; background: #fff; outline: none; }
+.wys-area:empty::before { content: attr(data-placeholder); color: var(--ink-3);
+  pointer-events: none; }
+.wys-area ul, .wys-area ol { padding-left: 22px; margin: 4px 0; }

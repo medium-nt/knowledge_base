@@ -66,10 +66,23 @@
         <span>Переформулировки (через запятую)</span>
         <input id="corrAliases" placeholder="заявление на отпуск, отпускные документы">
       </label>
-      <label class="field">
-        <span>Ответ (разрешён HTML)</span>
-        <textarea id="corrAnswer" rows="6" required placeholder="&lt;p&gt;Точный ответ куратора…&lt;/p&gt;"></textarea>
-      </label>
+      <div class="field">
+        <span>Ответ</span>
+        <div class="wysiwyg">
+          <div class="wys-toolbar" role="toolbar" aria-label="Форматирование ответа">
+            <button type="button" data-cmd="bold" title="Полужирный"><b>Ж</b></button>
+            <button type="button" data-cmd="italic" title="Курсив"><i>К</i></button>
+            <span class="wys-sep"></span>
+            <button type="button" data-cmd="insertUnorderedList" title="Маркированный список">• Список</button>
+            <button type="button" data-cmd="insertOrderedList" title="Нумерованный список">1. Список</button>
+            <span class="wys-sep"></span>
+            <button type="button" data-cmd="removeFormat" title="Убрать форматирование">✕ Формат</button>
+          </div>
+          <div class="wys-area" id="corrAnswer" contenteditable="true" role="textbox"
+            aria-multiline="true" aria-label="Текст ответа"
+            data-placeholder="Точный ответ куратора. Переносы строк сохраняются, списки — кнопками выше."></div>
+        </div>
+      </div>
       <label class="check">
         <input type="checkbox" id="corrActive" checked>
         <span>Активен — отдаётся на совпадающие вопросы</span>

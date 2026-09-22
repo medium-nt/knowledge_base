@@ -335,7 +335,7 @@ function onVote(btn) {
   const bar = btn.closest('.fb');
   if (!bar || bar.classList.contains('is-done') || bar.classList.contains('is-open')) return;
   if (btn.dataset.vote === '1') {
-    sendFeedback(bar, 1, null);
+    sendFeedback(bar, 1, null, btn);
     return;
   }
   bar.classList.add('is-open');
@@ -344,8 +344,9 @@ function onVote(btn) {
 
 /**
  * Отправить отзыв на ответ: 👍/👎 с необязательным комментарием.
+ * После успеха подсвечивается только выбранная кнопка.
  */
-async function sendFeedback(bar, vote, comment) {
+async function sendFeedback(bar, vote, comment, pickedBtn) {
   const note = bar.querySelector('.fb-note');
   note.textContent = 'Отправляем…';
   try {
@@ -353,6 +354,7 @@ async function sendFeedback(bar, vote, comment) {
       method: 'POST',
       body: JSON.stringify({ vote, comment: comment || undefined }),
     });
+    (pickedBtn || bar.querySelector(`[data-vote="${vote}"]`)).classList.add('is-picked');
     bar.classList.add('is-done');
     bar.classList.remove('is-open');
     note.textContent = vote === 1 ? 'Спасибо за отзыв!' : 'Отправлено куратору — спасибо!';
