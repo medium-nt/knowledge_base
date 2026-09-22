@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $chat_message_id
  * @property int $user_id
- * @property int $vote 1 = полезно, -1 = неточно
+ * @property int $vote 1 = полезно, -1 = неточно, 0 = авто-флаг триажа
  * @property string|null $comment
  * @property string $triage_status new|dismissed|resolved
  */
@@ -25,6 +25,13 @@ class Feedback extends Model
     public const STATUS_DISMISSED = 'dismissed';
 
     public const STATUS_RESOLVED = 'resolved';
+
+    /** Голоса: 👍 полезно, 👎 неточно, 0 — системный авто-флаг (low_confidence), не голос пользователя. */
+    public const VOTE_UP = 1;
+
+    public const VOTE_DOWN = -1;
+
+    public const VOTE_AUTO = 0;
 
     protected $fillable = ['chat_message_id', 'user_id', 'vote', 'comment', 'triage_status', 'triaged_by', 'triaged_at'];
 

@@ -38,6 +38,10 @@
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
         <b>Диалог</b>
       </div>
+      <a class="top-link" href="/curation" title="Очередь проблемных ответов и проверенные ответы">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16M6 18h12M10 22v-4h4v4"/><path d="M12 2a7 7 0 0 0-4 12.7V18h8v-3.3A7 7 0 0 0 12 2z"/></svg>
+        Триаж
+      </a>
     </header>
 
     <div class="scroll" id="scroll">

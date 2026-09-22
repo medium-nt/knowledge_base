@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 #[Fillable(['name', 'email', 'password', 'role'])]
 #[Hidden(['password', 'remember_token'])]
@@ -21,8 +23,23 @@ class User extends Authenticatable
 
     public const ROLE_USER = 'user';
 
+    /** Системный гость: атрибуция анонимного фидбека до появления auth (этап 6). */
+    public const GUEST_EMAIL = 'guest@kb.local';
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    /**
+     * Системный гость для анонимных действий (фидбек в чате): создаётся
+     * лениво, после появления auth заменяется реальным пользователем.
+     */
+    public static function guest(): self
+    {
+        return static::query()->firstOrCreate(
+            ['email' => self::GUEST_EMAIL],
+            ['name' => 'Гость', 'role' => self::ROLE_USER, 'password' => Hash::make(Str::random(32))],
+        );
+    }
 
     /**
      * Get the attributes that should be cast.

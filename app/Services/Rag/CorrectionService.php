@@ -44,6 +44,26 @@ final class CorrectionService
     }
 
     /**
+     * Обновить проверенный ответ: при смене канонического вопроса эмбеддинг
+     * пересчитывается (иначе матч сломается), правка ответа/алиасов вектор
+     * не трогает. Переключение is_active включает/выключает отдачу.
+     *
+     * @param  array{question?: string, answer_html?: string, aliases?: array|null, is_active?: bool}  $data
+     */
+    public function update(Correction $correction, array $data): Correction
+    {
+        $correction->fill($data);
+
+        if ($correction->isDirty('question')) {
+            $correction->question_embedding = $this->embedQuestion($correction->question);
+        }
+
+        $correction->save();
+
+        return $correction->refresh();
+    }
+
+    /**
      * Пересчитать эмбеддинг вопроса (правка текста или смена эмбеддера).
      */
     public function reembed(Correction $correction): Correction

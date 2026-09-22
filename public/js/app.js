@@ -292,6 +292,24 @@ function renderAnswer(m) {
       <span class="dot"></span>${esc(s.label)} · <span class="score">${Math.round((s.score || 0) * 100)}%</span>
     </span>`).join('');
 
+  const fb = m.id ? `
+    <div class="fb" data-msg="${m.id}">
+      <div class="fb-row">
+        <span class="fb-label">Ответ полезен?</span>
+        <button class="fb-btn" type="button" data-vote="1" title="Полезно">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>
+        </button>
+        <button class="fb-btn" type="button" data-vote="-1" title="Неточно или неполно">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>
+        </button>
+        <span class="fb-note" aria-live="polite"></span>
+      </div>
+      <div class="fb-form">
+        <textarea class="fb-comment" rows="2" maxlength="2000" placeholder="Что именно не так? (необязательно)"></textarea>
+        <button class="fb-send" type="button" data-fb-send>Отправить</button>
+      </div>
+    </div>` : '';
+
   const el = addMsg(`
     <div class="msg">
       <div class="msg-who">
@@ -300,11 +318,47 @@ function renderAnswer(m) {
       </div>
       <div class="msg-a ${m.is_verified ? 'verified' : 'plain'}${m.low_confidence ? ' is-low' : ''}"></div>
       ${sources ? `<div class="sources"><div class="sources-label">Источники</div>${sources}</div>` : ''}
+      ${fb}
     </div>`);
 
   const body = el.querySelector('.msg-a');
   if (m.is_verified) { body.innerHTML = m.answer; } // HTML куратора, доверенный контент
   else { body.textContent = m.answer; }
+}
+
+/* ===== Фидбек на ответы ===== */
+
+/**
+ * Клик по 👍 уходит сразу; 👎 сначала разворачивает комментарий.
+ */
+function onVote(btn) {
+  const bar = btn.closest('.fb');
+  if (!bar || bar.classList.contains('is-done') || bar.classList.contains('is-open')) return;
+  if (btn.dataset.vote === '1') {
+    sendFeedback(bar, 1, null);
+    return;
+  }
+  bar.classList.add('is-open');
+  bar.querySelector('.fb-comment').focus();
+}
+
+/**
+ * Отправить отзыв на ответ: 👍/👎 с необязательным комментарием.
+ */
+async function sendFeedback(bar, vote, comment) {
+  const note = bar.querySelector('.fb-note');
+  note.textContent = 'Отправляем…';
+  try {
+    await api(`/collections/${state.cur.slug}/messages/${bar.dataset.msg}/feedback`, {
+      method: 'POST',
+      body: JSON.stringify({ vote, comment: comment || undefined }),
+    });
+    bar.classList.add('is-done');
+    bar.classList.remove('is-open');
+    note.textContent = vote === 1 ? 'Спасибо за отзыв!' : 'Отправлено куратору — спасибо!';
+  } catch (e) {
+    note.textContent = e.message;
+  }
 }
 
 function renderError(text, message) {
@@ -357,6 +411,14 @@ function select(c) {
 }
 
 document.addEventListener('click', e => {
+  const voteBtn = e.target.closest('[data-vote]');
+  if (voteBtn) { onVote(voteBtn); return; }
+  const fbSend = e.target.closest('[data-fb-send]');
+  if (fbSend) {
+    const bar = fbSend.closest('.fb');
+    sendFeedback(bar, -1, bar.querySelector('.fb-comment').value.trim());
+    return;
+  }
   const dlgDel = e.target.closest('[data-dialog-del]');
   if (dlgDel) {
     deleteDialog(dlgDel.dataset.dialogDel, dlgDel.dataset.title);
