@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Hash;
@@ -39,6 +40,23 @@ class User extends Authenticatable
             ['email' => self::GUEST_EMAIL],
             ['name' => 'Гость', 'role' => self::ROLE_USER, 'password' => Hash::make(Str::random(32))],
         );
+    }
+
+    /**
+     * Отзывы пользователя (при удалении учётки уходят каскадом).
+     */
+    public function feedback(): HasMany
+    {
+        return $this->hasMany(Feedback::class);
+    }
+
+    /**
+     * Сообщения чата пользователя (при удалении учётки user_id → null,
+     * история диалогов сохраняется).
+     */
+    public function chatMessages(): HasMany
+    {
+        return $this->hasMany(ChatMessage::class);
     }
 
     /**

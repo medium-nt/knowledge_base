@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\ActsAs;
 use Tests\TestCase;
 
 /**
@@ -17,11 +18,12 @@ use Tests\TestCase;
  */
 final class DocumentsApiTest extends TestCase
 {
-    use RefreshDatabase;
+    use ActsAs, RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->actAsCurator();
         Storage::fake('local');
         Queue::fake();
     }
@@ -70,6 +72,51 @@ final class DocumentsApiTest extends TestCase
         $this->assertNotNull($document);
         Queue::assertPushed(ParseDocumentJob::class);
         Storage::disk('local')->assertExists($document->path);
+    }
+
+    /**
+     * Замена документа из UI: новая версия, старые чанки уходят,
+     * пайплайн перезапускается, имя меняется на новый файл.
+     */
+    public function test_replace_endpoint_bumps_version_and_clears_chunks(): void
+    {
+        $collection = Collection::factory()->create();
+        $document = Document::factory()->for($collection)->create([
+            'status' => Document::STATUS_READY,
+            'version' => 1,
+            'original_name' => 'old.txt',
+        ]);
+        Chunk::factory()->count(2)->for($document)->create();
+        $file = UploadedFile::fake()->createWithContent('new.txt', 'Новая редакция регламента.');
+
+        $this->postJson("/api/collections/{$collection->slug}/documents/{$document->id}/replace", [
+            'file' => $file,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.version', 2)
+            ->assertJsonPath('data.status', Document::STATUS_QUEUED)
+            ->assertJsonPath('data.original_name', 'new.txt');
+
+        $this->assertSame(0, $document->chunks()->count(), 'Старые чанки должны быть удалены до нового прогона');
+        Queue::assertPushed(ParseDocumentJob::class);
+    }
+
+    /**
+     * Замена: 404 для документа другой базы и несуществующего.
+     */
+    public function test_replace_rejects_foreign_document(): void
+    {
+        $collection = Collection::factory()->create();
+        $foreign = Document::factory()->create(['original_name' => 'чужой.txt']);
+        $file = UploadedFile::fake()->createWithContent('new.txt', 'контент');
+
+        $this->postJson("/api/collections/{$collection->slug}/documents/{$foreign->id}/replace", [
+            'file' => $file,
+        ])->assertNotFound();
+
+        $this->postJson("/api/collections/{$collection->slug}/documents/999999/replace", [
+            'file' => $file,
+        ])->assertNotFound();
     }
 
     /**

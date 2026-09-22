@@ -8,6 +8,7 @@ use App\Models\Correction;
 use App\Models\Feedback;
 use App\Services\Rag\CorrectionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\ActsAs;
 use Tests\Concerns\StubsEmbedding;
 use Tests\TestCase;
 
@@ -17,7 +18,13 @@ use Tests\TestCase;
  */
 final class CorrectionsApiTest extends TestCase
 {
-    use RefreshDatabase, StubsEmbedding;
+    use ActsAs, RefreshDatabase, StubsEmbedding;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->actAsCurator();
+    }
 
     /**
      * GET: список проверенных ответов базы.

@@ -3,13 +3,18 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CollectionStoreRequest;
+use App\Http\Requests\CollectionUpdateRequest;
 use App\Http\Resources\CollectionResource;
 use App\Models\Collection;
 use App\Models\Document;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 
 /**
- * Список и карточка баз знаний для сайдбара UI.
+ * Базы знаний: список и карточка для сайдбара UI, создание, переименование
+ * и удаление (куратор/админ).
  */
 final class CollectionApiController extends Controller
 {
@@ -31,12 +36,61 @@ final class CollectionApiController extends Controller
      */
     public function show(string $collection): CollectionResource
     {
-        $model = Collection::findByIdentifier($collection)
-            ?? abort(404, 'База знаний не найдена.');
+        $model = $this->resolveCollection($collection);
 
         $model->loadCount($this->documentCounts());
 
         return new CollectionResource($model);
+    }
+
+    /**
+     * Создать базу: slug — транслит имени с суффиксом при коллизии.
+     */
+    public function store(CollectionStoreRequest $request): JsonResponse
+    {
+        $collection = Collection::query()->create([
+            ...$request->validated(),
+            'slug' => Collection::generateSlug((string) $request->validated('name')),
+        ]);
+        $collection->loadCount($this->documentCounts());
+
+        return (new CollectionResource($collection))
+            ->toResponse($request)
+            ->setStatusCode(JsonResponse::HTTP_CREATED);
+    }
+
+    /**
+     * Переименовать базу: имя/описание/промпт меняются, slug стабилен.
+     */
+    public function update(CollectionUpdateRequest $request, string $collection): CollectionResource
+    {
+        $model = $this->resolveCollection($collection);
+
+        $model->fill($request->validated())->save();
+        $model->refresh()->loadCount($this->documentCounts());
+
+        return new CollectionResource($model);
+    }
+
+    /**
+     * Удалить базу: документы, фрагменты и проверенные ответы уходят
+     * каскадом, диалоги остаются без привязки к базе (FK nullOnDelete).
+     */
+    public function destroy(string $collection): Response
+    {
+        $model = $this->resolveCollection($collection);
+        $model->delete();
+
+        return response()->noContent();
+    }
+
+    /**
+     * База по slug или id, иначе 404.
+     */
+    private function resolveCollection(string $identifier): Collection
+    {
+        return Collection::findByIdentifier($identifier)
+            ?? abort(404, 'База знаний не найдена.');
     }
 
     /**

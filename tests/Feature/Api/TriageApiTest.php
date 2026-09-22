@@ -6,6 +6,7 @@ use App\Models\ChatMessage;
 use App\Models\Collection;
 use App\Models\Feedback;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\ActsAs;
 use Tests\TestCase;
 
 /**
@@ -14,7 +15,13 @@ use Tests\TestCase;
  */
 final class TriageApiTest extends TestCase
 {
-    use RefreshDatabase;
+    use ActsAs, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->actAsCurator();
+    }
 
     /**
      * GET triage: авто-флаги low_confidence материализуются в очередь по одному

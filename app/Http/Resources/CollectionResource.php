@@ -24,6 +24,7 @@ final class CollectionResource extends JsonResource
             'slug' => $this->resource->slug,
             'name' => $this->resource->name,
             'description' => $this->resource->description,
+            'system_prompt' => $this->resource->system_prompt,
             'documents_count' => (int) ($this->resource->documents_count ?? $this->resource->documents()->count()),
             'ready_documents_count' => (int) ($this->resource->ready_documents_count
                 ?? $this->resource->documents()->where('status', 'ready')->count()),

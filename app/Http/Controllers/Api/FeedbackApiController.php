@@ -8,7 +8,6 @@ use App\Http\Resources\FeedbackResource;
 use App\Models\ChatMessage;
 use App\Models\Collection;
 use App\Models\Feedback;
-use App\Models\User;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -35,7 +34,7 @@ final class FeedbackApiController extends Controller
 
         $feedback = Feedback::query()->firstOrNew(['chat_message_id' => $chatMessage->id]);
         if (! $feedback->exists) {
-            $feedback->user_id = ($request->user() ?? User::guest())->id;
+            $feedback->user_id = $request->user()->id;
         }
         $feedback->vote = $request->vote();
         $feedback->comment = $request->comment();

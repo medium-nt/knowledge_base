@@ -79,6 +79,36 @@ class AiManager
     }
 
     /**
+     * Драйвер генерации из произвольного конфига: черновик админки до
+     * сохранения (проверка подключения). Пустые ключи берутся из активного.
+     */
+    public function makeLlm(array $config): LlmDriver
+    {
+        $instance = $this->make('llm', $config);
+
+        if (! $instance instanceof LlmDriver) {
+            throw new InvalidArgumentException("Драйвер [{$config['driver']}] не является LLM-драйвером.");
+        }
+
+        return $instance;
+    }
+
+    /**
+     * Драйвер эмбеддингов из произвольного конфига: черновик админа или
+     * pending-конфиг переиндексации (до атомарного переключения).
+     */
+    public function makeEmbedder(array $config): EmbeddingDriver
+    {
+        $instance = $this->make('embedding', $config);
+
+        if (! $instance instanceof EmbeddingDriver) {
+            throw new InvalidArgumentException("Драйвер [{$config['driver']}] не поддерживает эмбеддинги.");
+        }
+
+        return $instance;
+    }
+
+    /**
      * Резолв инстанса драйвера по kind + имени с кэшем в памяти.
      *
      * @param  "llm"|"embedding"  $kind
@@ -106,5 +136,32 @@ class AiManager
         }
 
         return $this->resolved[$cacheKey];
+    }
+
+    /**
+     * Инстанс драйвера поверх активного конфига: черновик дополняет
+     * сохранённые значения (пустой ключ — берётся активный).
+     *
+     * @param  "llm"|"embedding"  $kind
+     * @param  array<string, mixed>  $config
+     */
+    private function make(string $kind, array $config): object
+    {
+        $name = $config['driver'] ?? null;
+
+        if (! is_string($name) || $name === '') {
+            throw new InvalidArgumentException("Драйвер для [{$kind}] не указан.");
+        }
+
+        $class = (array) config("rag.drivers.{$kind}", []);
+        $driverClass = $class[$name] ?? null;
+
+        if (! is_string($driverClass) || ! class_exists($driverClass)) {
+            throw new InvalidArgumentException("Неизвестный драйвер [{$name}] для канала [{$kind}].");
+        }
+
+        return app()->make($driverClass, [
+            'config' => array_merge($this->configFor($kind), $config, ['driver' => $name]),
+        ]);
     }
 }

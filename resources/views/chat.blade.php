@@ -38,10 +38,29 @@
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
         <b>Диалог</b>
       </div>
+      @role('admin', 'curator')
       <a class="top-link" href="/curation" title="Очередь проблемных ответов и проверенные ответы">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16M6 18h12M10 22v-4h4v4"/><path d="M12 2a7 7 0 0 0-4 12.7V18h8v-3.3A7 7 0 0 0 12 2z"/></svg>
         Триаж
       </a>
+      @endrole
+      @role('admin')
+      <a class="top-link" href="/ai" title="Подключение ИИ-провайдеров">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
+        ИИ
+      </a>
+      <a class="top-link" href="/users" title="Учётные записи и роли">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Пользователи
+      </a>
+      @endrole
+      <div class="top-user">
+        <span class="top-user-name">{{ auth()->user()->name }}</span>
+        <form method="post" action="{{ route('logout') }}">
+          @csrf
+          <button class="top-link" type="submit">Выйти</button>
+        </form>
+      </div>
     </header>
 
     <div class="scroll" id="scroll">
@@ -60,6 +79,7 @@
           <div><b>ИИ может ошибаться.</b> Отвечает только по загруженным документам — важное проверяйте по первоисточнику.</div>
         </div>
 
+        @role('admin', 'curator')
         <details class="doc-panel" id="docPanel">
           <summary>Документы <span class="doc-panel-count" id="docPanelCount"></span></summary>
           <div class="doc-body">
@@ -72,10 +92,13 @@
               </label>
               <span class="doc-hint">PDF, DOCX, MD, TXT, HTML · до 20 МБ</span>
             </div>
+            <input type="file" id="docReplace" class="sr-only"
+              accept=".pdf,.docx,.md,.txt,.html,.htm" tabindex="-1" aria-hidden="true">
             <div class="doc-msg" id="docMsg" hidden></div>
             <div id="docList" class="doc-list"></div>
           </div>
         </details>
+        @endrole
 
         <div id="messages"></div>
       </div>

@@ -18,6 +18,7 @@ use App\Services\SettingsRepository;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Pgvector\Vector;
+use Tests\Concerns\ActsAs;
 use Tests\TestCase;
 
 /**
@@ -26,9 +27,15 @@ use Tests\TestCase;
  */
 final class ChatApiTest extends TestCase
 {
-    use RefreshDatabase;
+    use ActsAs, RefreshDatabase;
 
     private FakeLlmDriver $llm;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->actAsUser();
+    }
 
     /**
      * POST ask: ответ с источниками, сессия создаётся и возвращается.

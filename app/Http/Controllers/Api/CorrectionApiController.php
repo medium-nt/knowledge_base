@@ -49,7 +49,7 @@ final class CorrectionApiController extends Controller
 
         $correction = $this->corrections->create(
             $collectionModel,
-            $request->user() ?? User::guest(),
+            $request->user(),
             (string) $request->validated('question'),
             (string) $request->validated('answer_html'),
             [],

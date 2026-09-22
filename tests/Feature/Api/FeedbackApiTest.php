@@ -11,16 +11,22 @@ use Tests\TestCase;
 
 /**
  * HTTP API фидбека: голос 👍/👎 с комментарием на полученный ответ,
- * один отзыв на ответ (upsert), атрибуция гостю до появления auth.
+ * один отзыв на ответ (upsert), атрибуция залогиненному пользователю.
  */
 final class FeedbackApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->actingAs(User::factory()->create());
+    }
+
     /**
-     * POST feedback: 👍 сохраняется и атрибутируется гостю (auth — этап 6).
+     * POST feedback: 👍 сохраняется и атрибутируется залогиненному.
      */
-    public function test_upvote_stored_with_guest_user(): void
+    public function test_upvote_attributed_to_authenticated_user(): void
     {
         $message = $this->answeredMessage();
 
@@ -29,14 +35,13 @@ final class FeedbackApiTest extends TestCase
             ->assertJsonPath('data.vote', 1)
             ->assertJsonPath('data.triage_status', Feedback::STATUS_NEW);
 
-        $guest = User::query()->where('email', User::GUEST_EMAIL)->first();
-        $this->assertNotNull($guest, 'Гость должен создаваться при первом отзыве');
         $this->assertDatabaseHas('feedback', [
             'chat_message_id' => $message->id,
-            'user_id' => $guest->id,
+            'user_id' => auth()->id(),
             'vote' => 1,
             'triage_status' => Feedback::STATUS_NEW,
         ]);
+        $this->assertDatabaseMissing('users', ['email' => User::GUEST_EMAIL]);
     }
 
     /**

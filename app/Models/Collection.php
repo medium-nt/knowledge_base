@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * База знаний: изолированный набор документов и проверенных ответов.
@@ -57,5 +58,25 @@ class Collection extends Model
     public function chatMessages(): HasMany
     {
         return $this->hasMany(ChatMessage::class);
+    }
+
+    /**
+     * Свободный slug для новой базы: транслит имени (ru), при коллизии —
+     * числовой суффикс («reglamenty-2»).
+     */
+    public static function generateSlug(string $name): string
+    {
+        $base = Str::slug($name, '-', 'ru');
+        if ($base === '') {
+            $base = 'baza';
+        }
+
+        $slug = $base;
+        $suffix = 2;
+        while (self::query()->where('slug', $slug)->exists()) {
+            $slug = $base.'-'.$suffix++;
+        }
+
+        return $slug;
     }
 }

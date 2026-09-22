@@ -368,3 +368,71 @@ h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.625px; line-height: 1
 .wys-area:empty::before { content: attr(data-placeholder); color: var(--ink-3);
   pointer-events: none; }
 .wys-area ul, .wys-area ol { padding-left: 22px; margin: 4px 0; }
+
+/* ===== Вход и пользователь в шапке ===== */
+.login-body { background: var(--bg-alt); }
+.login-wrap { min-height: 100vh; display: flex; align-items: center;
+  justify-content: center; padding: 20px; }
+.login-card { width: 100%; max-width: 380px; background: #fff;
+  border: 1px solid var(--border); border-radius: var(--r-panel);
+  box-shadow: var(--shadow-card); padding: 26px 26px 24px;
+  display: flex; flex-direction: column; gap: 16px; }
+.login-title { font-size: 18px; }
+.login-card form { display: flex; flex-direction: column; gap: 12px; }
+.login-error { display: flex; align-items: center; gap: 8px; font-size: 13.5px;
+  color: var(--red-ink); background: var(--red-bg); border-radius: var(--r-btn);
+  padding: 9px 11px; }
+.login-btn { background: var(--blue); color: #fff; font-weight: 600; font-size: 14.5px;
+  border-radius: var(--r-btn); padding: 10px 14px; }
+.login-btn:hover { background: var(--blue-hover); }
+.top-user { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.topbar .top-user { margin-left: 0; }
+.topbar .top-link + .top-user { margin-left: auto; }
+.top-user-name { font-size: 13.5px; color: var(--ink-2); white-space: nowrap; }
+.top-user form { display: flex; }
+.base-desc { font-size: 13.5px; color: var(--ink-2); margin-bottom: 8px; white-space: pre-line; }
+
+/* ===== Страница «ИИ-подключение» ===== */
+.ai-main { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px; align-items: start; align-content: start; }
+.ai-result { font-size: 13.5px; padding: 9px 11px; border-radius: var(--r-btn); }
+.ai-result.is-ok { color: var(--green-ink); background: var(--green-bg); }
+.ai-result.is-err { color: var(--red-ink); background: var(--red-bg); }
+.ai-reindex { border-top: 1px solid var(--border); padding-top: 12px; }
+.ai-reindex-title { font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+.ai-reindex-progress { height: 8px; background: var(--bg-alt); border-radius: 99px; overflow: hidden; }
+.ai-reindex-bar { height: 100%; width: 0; background: var(--blue); transition: width 0.6s ease; }
+.ai-reindex-bar.is-done { background: var(--green-ink); }
+.ai-reindex-bar.is-failed { background: var(--red-ink); }
+.ai-reindex-note { font-size: 13px; color: var(--ink-2); margin-top: 7px; }
+.doc-repl { flex: 0 0 auto; display: grid; place-items: center; width: 24px; height: 24px;
+  border-radius: 4px; color: var(--ink-3); }
+.doc-repl:hover { background: var(--blue-badge-bg); color: var(--blue-badge-ink); }
+
+/* Пользователи (админ): компактная таблица учётных записей */
+.users-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--border);
+  border-radius: var(--r-card); }
+.users-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.users-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-3);
+  text-transform: uppercase; letter-spacing: 0.03em; padding: 9px 14px;
+  border-bottom: 1px solid var(--border); }
+.users-table td { padding: 9px 14px; border-bottom: 1px solid var(--border);
+  vertical-align: middle; }
+.users-table tr:last-child td { border-bottom: none; }
+.users-table tbody tr.user-row:hover td { background: var(--blue-badge-bg); }
+.user-name-cell { font-weight: 600; }
+.user-name-cell .badge { margin-left: 8px; }
+.user-email { font-size: 13.5px; color: var(--ink-2); word-break: break-word; }
+.user-meta { font-size: 12.5px; color: var(--ink-3); }
+.users-table select.user-role { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+  border: 1px solid var(--border-input); border-radius: var(--r-btn); padding: 3px 8px;
+  background: #fff; cursor: pointer; }
+.users-table select.user-role:focus { outline: none; border-color: var(--blue); }
+.user-role-self { font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
+.user-actions { text-align: right; }
+.user-pass-row td { background: var(--bg-alt); }
+.user-pass { display: flex; gap: 8px; align-items: center; }
+.user-pass input { font: inherit; font-size: 13.5px; color: var(--ink);
+  border: 1px solid var(--border-input); border-radius: var(--r-btn); padding: 7px 10px;
+  flex: 1 1 auto; max-width: 340px; }
+.user-pass input:focus { outline: none; border-color: var(--blue); }

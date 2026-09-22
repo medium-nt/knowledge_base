@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <title>Куратор · База знаний</title>
 <link rel="preload" href="{{ asset('css/app.css') }}" as="style">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -27,6 +28,16 @@
       <span>База</span>
       <select id="collectionSelect"></select>
     </label>
+    <div class="top-user">
+      @role('admin')
+      <a class="top-link" href="/users">Пользователи</a>
+      @endrole
+      <span class="top-user-name">{{ auth()->user()->name }}</span>
+      <form method="post" action="{{ route('logout') }}">
+        @csrf
+        <button class="top-link" type="submit">Выйти</button>
+      </form>
+    </div>
   </header>
 
   <nav class="tabs" aria-label="Разделы куратора">
@@ -35,6 +46,9 @@
     </button>
     <button class="tab" data-tab="corrections" type="button">
       Проверенные ответы <span class="tab-count" id="corrCount"></span>
+    </button>
+    <button class="tab" data-tab="bases" type="button">
+      Базы знаний <span class="tab-count" id="basesCount"></span>
     </button>
   </nav>
 
@@ -52,6 +66,16 @@
       <div class="pane-hint">Активный проверенный ответ отдаётся на семантически совпадающий вопрос
         до поиска по документам и помечается бейджем «Проверенный ответ».</div>
       <div id="corrList" class="cards"></div>
+    </section>
+
+    <section class="pane" id="basesPane" hidden>
+      <div class="pane-head">
+        <button class="btn" id="baseNew" type="button">+ Новая база</button>
+      </div>
+      <div class="pane-hint">База — изолированный набор документов и проверенных ответов.
+        Документы загружаются в панели «Документы» на странице чата.
+        Удаление базы убирает её документы и проверенные ответы; диалоги сохраняются.</div>
+      <div id="baseList" class="cards"></div>
     </section>
 
     <form class="corr-form" id="corrForm" hidden>
@@ -92,6 +116,28 @@
         <button class="btn-ghost" type="button" id="corrCancel">Отмена</button>
       </div>
       <p class="form-note">Совпадение семантическое (порог 0.92) — канонический вопрос эмбеддится при сохранении.</p>
+    </form>
+
+    <form class="corr-form" id="baseForm" hidden>
+      <h3 id="baseFormTitle">Новая база знаний</h3>
+      <input type="hidden" id="baseId">
+      <label class="field">
+        <span>Название</span>
+        <input id="baseName" maxlength="200" required placeholder="Например: Регламенты компаний">
+      </label>
+      <label class="field">
+        <span>Описание — подзаголовок в чате</span>
+        <input id="baseDescription" maxlength="1000" placeholder="О чём эта база">
+      </label>
+      <label class="field">
+        <span>Системный промпт — инструкция ассистенту (необязательно)</span>
+        <textarea id="basePrompt" rows="3" maxlength="4000" placeholder="Тон, ограничения, формат ответов"></textarea>
+      </label>
+      <div class="form-actions">
+        <button class="btn" type="button" id="baseSave">Сохранить</button>
+        <button class="btn-ghost" type="button" id="baseCancel">Отмена</button>
+      </div>
+      <p class="form-note">Адрес базы (slug) создаётся из названия и не меняется при переименовании.</p>
     </form>
   </main>
 </div>

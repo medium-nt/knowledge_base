@@ -7,6 +7,7 @@ use App\Http\Requests\DocumentUploadRequest;
 use App\Http\Resources\DocumentResource;
 use App\Models\Collection;
 use App\Services\Ingestion\IngestionService;
+use App\Services\Rag\ReindexService;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 
@@ -17,6 +18,7 @@ final class DocumentApiController extends Controller
 {
     public function __construct(
         private readonly IngestionService $ingestion,
+        private readonly ReindexService $reindex,
     ) {}
 
     /**
@@ -34,9 +36,17 @@ final class DocumentApiController extends Controller
 
     /**
      * Загрузить файл в базу: документ в статусе queued, пайплайн — в очередь.
+     * На время переиндексации загрузки закрыты: новые чанки посчитались бы
+     * старым эмбеддером и попали бы в новое векторное пространство.
      */
     public function store(DocumentUploadRequest $request, string $collection): DocumentResource
     {
+        abort_if(
+            $this->reindex->isRunning(),
+            409,
+            'Идёт переиндексация базы — дождитесь завершения перед загрузкой документов.',
+        );
+
         $model = Collection::findByIdentifier($collection)
             ?? abort(404, 'База знаний не найдена.');
 
@@ -49,6 +59,35 @@ final class DocumentApiController extends Controller
         );
 
         return new DocumentResource($document);
+    }
+
+    /**
+     * Заменить файл документа: новая версия, старые фрагменты уходят
+     * атомарно, пайплайн перезапускается (та же карточка документа).
+     */
+    public function replace(DocumentUploadRequest $request, string $collection, string $document): DocumentResource
+    {
+        abort_if(
+            $this->reindex->isRunning(),
+            409,
+            'Идёт переиндексация базы — дождитесь завершения перед заменой документов.',
+        );
+
+        $model = Collection::findByIdentifier($collection)
+            ?? abort(404, 'База знаний не найдена.');
+
+        $document = $model->documents()->where('id', $document)->first()
+            ?? abort(404, 'Документ не найден.');
+
+        $file = $request->file('file');
+        $replaced = $this->ingestion->replaceFile(
+            $document,
+            $file->getRealPath(),
+            $file->getClientOriginalName(),
+            $file->getMimeType(),
+        );
+
+        return new DocumentResource($replaced);
     }
 
     /**

@@ -2,18 +2,22 @@
 
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
+    use RefreshDatabase;
+
     /**
-     * A basic test example.
+     * Главная страница отвечает 200 для залогиненного пользователя
+     * (контур закрыт входом — гость уходит на /login).
      */
     public function test_the_application_returns_a_successful_response(): void
     {
-        $response = $this->get('/');
+        $this->actingAs(User::factory()->create());
 
-        $response->assertStatus(200);
+        $this->get('/')->assertStatus(200);
     }
 }

@@ -19,7 +19,11 @@ function fmtDate(iso) {
 
 async function api(path, options = {}) {
   const response = await fetch(`/api${path}`, {
-    headers: { Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}) },
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    },
     ...options,
   });
   let payload = null;
@@ -219,6 +223,80 @@ async function saveForm() {
   }
 }
 
+/* ===== Базы знаний ===== */
+
+/**
+ * Список баз: те же данные, что в дропдауне (обновляет и его).
+ * Тексты — textContent: название и описание вводит пользователь, но
+ * единообразие с остальными карточками важнее.
+ */
+async function loadBases() {
+  await loadCollections();
+  $('#basesCount').textContent = state.collections.length || '';
+  const list = $('#baseList');
+  if (!state.collections.length) {
+    list.innerHTML = '<div class="cards-empty">Баз пока нет — создайте первую кнопкой «+ Новая база».</div>';
+    return;
+  }
+  list.innerHTML = state.collections.map(b => `
+    <article class="card base-card">
+      <div class="card-badges">
+        <span class="badge is-on">${b.documents_count} док.</span>
+        <span class="card-date">${esc(b.slug)}</span>
+      </div>
+      <div class="corr-q"></div>
+      <div class="base-desc"></div>
+      <div class="card-actions">
+        <button class="btn-ghost" type="button" data-base-edit="${b.id}">Изменить</button>
+        <button class="btn-danger" type="button" data-base-del="${b.id}">Удалить</button>
+      </div>
+    </article>`).join('');
+
+  state.collections.forEach((b, i) => {
+    const card = list.children[i];
+    card.querySelector('.corr-q').textContent = b.name;
+    card.querySelector('.base-desc').textContent = b.description || '';
+  });
+}
+
+function openBaseForm(base = null) {
+  $('#baseFormTitle').textContent = base ? 'Правка базы знаний' : 'Новая база знаний';
+  $('#baseId').value = base ? base.id : '';
+  $('#baseName').value = base ? base.name : '';
+  $('#baseDescription').value = base ? (base.description || '') : '';
+  $('#basePrompt').value = base ? (base.system_prompt || '') : '';
+  $('#baseForm').hidden = false;
+  $('#baseForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  $('#baseName').focus();
+}
+
+async function saveBaseForm() {
+  const id = $('#baseId').value;
+  const name = $('#baseName').value.trim();
+  if (!name) { alert('Укажите название базы.'); $('#baseName').focus(); return; }
+  const body = JSON.stringify({
+    name,
+    description: $('#baseDescription').value.trim() || null,
+    system_prompt: $('#basePrompt').value.trim() || null,
+  });
+  try {
+    await api(`/collections${id ? `/${id}` : ''}`, { method: id ? 'PATCH' : 'POST', body });
+    $('#baseForm').hidden = true;
+    await loadBases();
+    if (state.cur) location.hash = state.cur.slug;
+  } catch (e) {
+    alert(`Не удалось сохранить: ${e.message}`);
+  }
+}
+
+async function deleteBase(base) {
+  if (!confirm(`Удалить базу «${base.name}»?\n\nУйдут: ${base.documents_count} документов со всеми фрагментами и проверенные ответы этой базы. Диалоги сохранятся без привязки. Действие необратимо.`)) return;
+  try { await api(`/collections/${base.id}`, { method: 'DELETE' }); }
+  catch (e) { alert(e.message); return; }
+  await loadBases();
+  if (state.cur) location.hash = state.cur.slug;
+}
+
 /* ===== Действия ===== */
 
 async function dismiss(id) {
@@ -264,10 +342,25 @@ document.querySelector('.tabs').addEventListener('click', e => {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('is-active', t === tab));
   $('#triagePane').hidden = tab.dataset.tab !== 'triage';
   $('#correctionsPane').hidden = tab.dataset.tab !== 'corrections';
+  $('#basesPane').hidden = tab.dataset.tab !== 'bases';
   if (tab.dataset.tab !== 'corrections') $('#corrForm').hidden = true;
+  if (tab.dataset.tab !== 'bases') $('#baseForm').hidden = true;
+  if (tab.dataset.tab === 'bases') loadBases();
 });
 
 document.addEventListener('click', e => {
+  const baseEdit = e.target.closest('[data-base-edit]');
+  if (baseEdit) {
+    const base = state.collections.find(b => String(b.id) === baseEdit.dataset.baseEdit);
+    if (base) openBaseForm(base);
+    return;
+  }
+  const baseDel = e.target.closest('[data-base-del]');
+  if (baseDel) {
+    const base = state.collections.find(b => String(b.id) === baseDel.dataset.baseDel);
+    if (base) deleteBase(base);
+    return;
+  }
   const toCorr = e.target.closest('[data-to-correction]');
   if (toCorr) {
     const item = state.triage.find(t => String(t.id) === toCorr.dataset.toCorrection);
@@ -287,6 +380,9 @@ document.addEventListener('click', e => {
   if (e.target.closest('#corrNew')) { openForm(); return; }
   if (e.target.closest('#corrSave')) { saveForm(); return; }
   if (e.target.closest('#corrCancel')) { $('#corrForm').hidden = true; return; }
+  if (e.target.closest('#baseNew')) { openBaseForm(); return; }
+  if (e.target.closest('#baseSave')) { saveBaseForm(); return; }
+  if (e.target.closest('#baseCancel')) { $('#baseForm').hidden = true; return; }
 });
 
 document.addEventListener('change', e => {
@@ -295,6 +391,7 @@ document.addEventListener('change', e => {
 });
 
 $('#corrForm').addEventListener('submit', e => { e.preventDefault(); saveForm(); });
+$('#baseForm').addEventListener('submit', e => { e.preventDefault(); saveBaseForm(); });
 
 /* ===== Старт ===== */
 

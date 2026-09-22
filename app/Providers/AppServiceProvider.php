@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\AI\AiManager;
 use App\Services\Ingestion\Chunker;
 use App\Services\SettingsRepository;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 use Pgvector\Laravel\Schema;
 
@@ -39,5 +40,12 @@ class AppServiceProvider extends ServiceProvider
         // (dont-discover), чтобы его миграция CREATE EXTENSION не падала на sqlite в тестах:
         // расширение создаёт наш гвардированный 2026_09_21_100001.
         Schema::register();
+
+        // @role('admin', 'curator') в Blade — показ ссылок и панелей по роли.
+        Blade::if('role', function (string ...$roles): bool {
+            $user = auth()->user();
+
+            return $user !== null && in_array($user->role, $roles, true);
+        });
     }
 }
